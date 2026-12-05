@@ -1,0 +1,121 @@
+---
+slug: multilingual-translator
+title: Translation for Five Indonesian Regional Languages
+problem: Javanese, Sundanese, Balinese, Minangkabau and Dayak Maanyan have little parallel data, and in-domain scores can hide how badly models generalize.
+description: My thesis. I compared mT5, ByT5 and NLLB for translation between Indonesian and five regional languages, then tested the models on an outside benchmark.
+order: 4
+status: Research
+role: Thesis. Data preparation, training, evaluation and demo.
+team: "1"
+stack: [NLLB-200, mT5, ByT5, Hugging Face Transformers, PyTorch, SacreBLEU, Streamlit]
+links:
+  demo: https://multilingual-nmt-demo.streamlit.app/
+  paper: https://ojs.uajy.ac.id/index.php/jbi/article/view/15344/4729
+readouts:
+  - { value: "62.16", label: "BLEU, best model on the in-corpus test", note: "NLLB, both directions, 4,000 test pairs" }
+  - { value: "79.93", label: "ChrF++, same model and test set", note: "scored with SacreBLEU" }
+  - { value: "27.00", label: "BLEU on FLORES-200, Indonesian to Javanese", note: "54.36 on the in-corpus test, same direction" }
+  - { value: "53.79", label: "ChrF++ on FLORES-200, same direction", note: "73.71 on the in-corpus test" }
+diagram:
+  title: Translation study design
+  summary: The parallel corpus is split by source sentence so no sentence leaks across sets. Three models are fine-tuned, scored on the in-domain test set, and checked again on FLORES-200.
+  nodes:
+    - { id: corpus, label: Parallel corpus, sub: "5 languages, news", kind: store, at: [0, 0], narrowAt: [0, 0] }
+    - { id: split, label: Group split, sub: GroupShuffleSplit, at: [1, 0], narrowAt: [0, 1] }
+    - { id: train, label: Fine-tune, sub: "mT5, ByT5, NLLB", at: [2, 0], narrowAt: [0, 2] }
+    - { id: eval, label: In-domain test, sub: "BLEU, ChrF++", kind: io, at: [3, 0], narrowAt: [0, 3] }
+    - { id: demo, label: Demo, sub: Streamlit, kind: io, at: [2, 1], narrowAt: [1, 2] }
+    - { id: flores, label: Outside check, sub: FLORES-200, kind: external, at: [3, 1], narrowAt: [1, 3] }
+  edges:
+    - { from: corpus, to: split, critical: true }
+    - { from: split, to: train, critical: true }
+    - { from: train, to: eval, critical: true }
+    - { from: train, to: demo }
+    - { from: train, to: flores }
+---
+
+## Problem
+
+Javanese, Sundanese, Balinese, Minangkabau and Dayak Maanyan have very little parallel text for training translation models. Dayak Maanyan in particular is rarely covered in translation research. Earlier work on Indonesian regional languages mostly trained one model per language pair, on small single-domain datasets.
+
+My thesis asked two questions. First, can one multilingual model translate between Indonesian and all five languages as well as five separate models? Second, do high scores on the training corpus hold up on text from a different source? The paper is published in Jurnal Buana Informatika, volume 17, number 2.
+
+## Constraints
+
+- **Small data.** About 4,000 sentence pairs per language, 19,990 pairs in total after cleaning. The pairs come from news articles translated by regional language teachers.
+- **One domain.** Every sentence is news, so in-corpus scores can overstate how well a model translates other kinds of text.
+- **Shared sources.** The same Indonesian sentence appears in all five language pairs, so a careless split leaks test sentences into training.
+- **One GPU.** Training ran on a single NVIDIA L40S on the university's Lovelace platform, which limited me to small model variants.
+
+## Architecture
+
+<Architecture />
+
+I normalized the text with Unicode NFD and added language tags such as `<src:jav>` and `<tgt:jav>` for mT5 and ByT5, while NLLB used its own codes like jav_Latn. The corpus was split by Indonesian source sentence into 3,198 training, 400 validation and 400 test groups, before the reverse direction was created. I fine-tuned mT5-small, ByT5-small and NLLB-200-distilled-600M with Hugging Face Transformers in two setups: regional language to Indonesian only, and both directions. Training used AdamW, batch size 16, early stopping with a patience of 3, and kept the checkpoint with the best validation ChrF++. Scores came from SacreBLEU, with a paired bootstrap test of 1,000 iterations to check that differences between models were not chance.
+
+## Key decisions
+
+<Decisions>
+  <Decision
+    chose="Splitting by Indonesian source sentence with GroupShuffleSplit"
+    over="A random split of sentence pairs"
+    because="A random split put the same source sentence in training and test, through another language or the reverse direction. Grouping by source keeps every version of a sentence in one set, so the test only contains sentences the model never saw."
+  />
+  <Decision
+    chose="Three model families: mT5, ByT5 and NLLB"
+    over="Fine-tuning a single model"
+    because="They differ in the ways that matter for small languages: subword tokens, raw bytes, and pretraining built for translation. Comparing them shows which design helps, not only which checkpoint wins."
+  />
+  <Decision
+    chose="A FLORES-200 check on Indonesian to Javanese"
+    over="Reporting in-corpus scores only"
+    because="The whole corpus is news. FLORES-200 is drawn from Wikipedia, so it shows how much of the in-corpus score is real translation skill and how much is fitting one domain."
+  />
+  <Decision
+    chose="ChrF++ to pick the best checkpoint"
+    over="BLEU"
+    because="ChrF++ compares character sequences, so it gives partial credit for words with the right root but a different affix. That suits these languages, where one root takes many forms."
+  />
+</Decisions>
+
+<Todo>TODO(frendy): confirm the ChrF++ decision. The paper says the best checkpoint was picked by validation ChrF++, but not why. Is the reason above the one you had?</Todo>
+
+## Evaluation and results
+
+<Results />
+
+All in-corpus scores are averages over the held-out test set: 2,000 pairs for the one-direction setup and 4,000 for both directions.
+
+| Model | One direction, BLEU / ChrF++ | Both directions, BLEU / ChrF++ |
+|---|--:|--:|
+| mT5-small | 53.74 / 75.17 | 50.69 / 74.12 |
+| ByT5-small | 64.18 / 80.18 | 48.48 / 69.02 |
+| NLLB-200 600M | 64.35 / 80.48 | 62.16 / 79.93 |
+
+NLLB was the best model and lost the least when trained on both directions: BLEU fell from 64.35 to 62.16. It was best in 9 of the 10 language directions, with its highest BLEU on Minangkabau to Indonesian (73.15). ByT5 was best on Javanese to Indonesian. A paired bootstrap test found the differences between models significant at p below 0.05.
+
+The out-of-corpus check is the result I find most useful. On 100 FLORES-200 sentence pairs from Indonesian to Javanese, every model dropped sharply.
+
+| Model | BLEU, in-corpus | BLEU, FLORES-200 | ChrF++, in-corpus | ChrF++, FLORES-200 |
+|---|--:|--:|--:|--:|
+| mT5-small | 50.36 | 15.35 | 71.85 | 42.89 |
+| ByT5-small | 53.00 | 20.53 | 72.18 | 48.39 |
+| NLLB-200 600M | 54.36 | 27.00 | 73.71 | 53.79 |
+
+NLLB kept the most quality, but even it lost half its BLEU. The high in-corpus scores mostly reflect how well the models fit news text, not general translation quality.
+
+The demo is a Streamlit app running NLLB. You pick a regional language, enter a sentence and get the Indonesian translation. You can also paste a reference translation to see BLEU and ChrF++ for that sentence.
+
+## What did not work
+
+- **One model for five languages lost to one model per language.** Five separate bilingual models beat the multilingual ones by an average of 11.49% BLEU and 5.25% ChrF++.
+- **ByT5 struggled with both directions.** Its BLEU fell from 64.18 to 48.48, the largest drop of the three.
+- **Lexical errors on Dayak Maanyan.** In one failure case, a Dayak sentence scored only 15.98 BLEU because the model chose the wrong words. Its ChrF++ was 54.13.
+- **Limits of the study.** Each model was trained with one random seed. The corpus is one domain. The outside check covers one language and one direction. NLLB's lead mixes several causes: it is larger, it was pretrained for translation, and it already covers more of these languages.
+
+## What I would do next
+
+- Collect a larger, more varied corpus beyond news.
+- Use temperature-based sampling so smaller languages get a fair share of training.
+- Add human evaluation by native speakers, since BLEU misses meaning.
+- Train with several seeds and report the spread.

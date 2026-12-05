@@ -1,0 +1,108 @@
+---
+slug: flowguard-ai
+title: FlowGuard AI
+problem: Automation flows that drive plant equipment are rarely audited for security flaws, and plant data often cannot leave the site.
+description: A fully local AI agent that audits industrial Node-RED flows for security flaws and tests them with simulated sensor faults over Modbus.
+order: 2
+status: Prototype
+role: Solo project. Design, build and testing.
+team: "1"
+stack: [Llama 3.2, Ollama, Node-RED, Modbus TCP, FastAPI, Next.js, Docker Compose]
+links:
+  github: https://github.com/FrienDotJava/manufacture-security
+diagram:
+  title: FlowGuard AI audit loop
+  summary: The dashboard asks the API for an audit. The API fetches the live Node-RED flow and runs fault scenarios against a simulated plant, then a local LLM turns both into findings.
+  nodes:
+    - { id: dash, label: Dashboard, sub: Next.js, kind: io, at: [0, 0], narrowAt: [0, 0] }
+    - { id: api, label: Audit API, sub: FastAPI, at: [0, 1], narrowAt: [0, 1] }
+    - { id: flow, label: Live flow, sub: Node-RED JSON, kind: store, at: [1, 1], narrowAt: [1, 1] }
+    - { id: llm, label: Local LLM, sub: Llama 3.2 on Ollama, at: [0, 2], narrowAt: [0, 2] }
+    - { id: inject, label: Fault injection, sub: 5 scenarios, at: [1, 2], narrowAt: [1, 2] }
+    - { id: plant, label: Simulated plant, sub: Modbus TCP, kind: external, at: [2, 2], narrowAt: [1, 3] }
+    - { id: report, label: Findings, sub: CVSS + fixes, kind: io, at: [0, 3], narrowAt: [0, 3] }
+  edges:
+    - { from: dash, to: api, critical: true }
+    - { from: flow, to: api, label: fetch }
+    - { from: api, to: llm, critical: true }
+    - { from: api, to: inject }
+    - { from: inject, to: plant, label: write + read }
+    - { from: inject, to: llm, label: observed }
+    - { from: llm, to: report, critical: true }
+---
+
+## Problem
+
+Node-RED is a common way to wire up automation in factories: sensors, PLCs over Modbus, HTTP endpoints and dashboards. During an internship at a manufacturing company, I saw engineers hunt for errors in this kind of logic by hand. It took hours, and nobody could be sure they had found everything.
+
+Security flaws are easy to miss in the same way: credentials typed into a node, inputs that are never validated, HTTP endpoints open to the network, debug nodes left in production. FlowGuard reads a live flow, tests how it behaves when sensors misbehave, and returns a list of findings with a severity score and a suggested fix for each.
+
+## Constraints
+
+- **Nothing leaves the machine.** Plant logic is sensitive, so the model and every service run locally.
+- **Consumer hardware.** The full stack needs about 16 GB of RAM, which limits the model to small ones like Llama 3.2 3B.
+- **No real plant.** I could not test against live equipment, so the system includes its own simulated water pump.
+- **New domain.** I had no background in industrial systems, so I started by learning Node-RED, Modbus, PLCs and IIoT basics.
+
+## Architecture
+
+<Architecture />
+
+The Next.js dashboard asks the FastAPI service for an audit. FastAPI fetches the active flow from Node-RED as JSON and passes it to Llama 3.2 3B, served by Ollama with a custom auditor prompt, for static analysis. Alongside this, a fault injection module uses pymodbus to write sensor values to a simulated water pump over Modbus TCP and reads back how the flow reacts. The model combines the flow and the observed behaviour into findings that must match a Pydantic schema, each with a CVSS score, the affected node IDs and a fix. The dashboard then highlights the vulnerable nodes on a graph of the flow.
+
+The five fault scenarios use these water level readings:
+
+| Scenario | Value sent | What it checks |
+|---|--:|---|
+| Normal baseline | 25 | The flow behaves as expected |
+| High level cutoff | 35 | The pump stops at the safety limit |
+| Overflow | 110 | Out-of-range values are caught |
+| Sensor dropout | 0 | A dead sensor is not read as a real value |
+| Negative reading | -1 | Impossible values are rejected |
+
+<Video id="SWnxta0uE7A" title="FlowGuard AI demo" />
+
+## Key decisions
+
+<Decisions>
+  <Decision
+    chose="FastAPI fetches the flow in code"
+    over="Letting the LLM fetch it through tool calls"
+    because="My first design used tool calling. With a model small enough for my RAM, the calls were unreliable. Moving the fetch into plain code made every run follow the same path."
+  />
+  <Decision
+    chose="Llama 3.2 3B on Ollama"
+    over="A hosted model API"
+    because="Plant logic should not be sent to an outside service. A small local model keeps all data on the machine, at the cost of weaker reasoning."
+  />
+  <Decision
+    chose="Output validated against a Pydantic schema"
+    over="Free-text reports"
+    because="The dashboard needs node IDs to highlight and the same fields in every finding. A schema also catches malformed answers from the model before they reach the user."
+  />
+  <Decision
+    chose="A simulated plant over Modbus TCP"
+    over="Testing on real equipment"
+    because="Fault injection deliberately sends bad values. Doing that against a simulator has no risk to people or machines, and every test can be repeated."
+  />
+</Decisions>
+
+## Evaluation and results
+
+I tested FlowGuard by hand. I planted known flaws in Node-RED flows, such as missing connections between nodes, wrong data types, misconfigured Modbus register addresses, inverted conditions and missing error handling. Then I checked whether the audit found and described each one. There is no automated evaluation yet, so I do not report a detection rate.
+
+<Todo>TODO(frendy): how many planted flaws were in the test list, and how many did the model find? Add the count only if you still have the record.</Todo>
+<Todo>TODO(frendy): how long does one full audit take on your machine?</Todo>
+
+## What did not work
+
+- **Tool calling with a small local model.** It was the original design and it failed often enough that I removed it.
+- **No automated evaluation.** Manual checks show the system works on the flaws I planted, but they cannot show how often it misses or invents a flaw.
+- **Speed on a laptop.** Running a model locally on consumer hardware makes each audit slower than a hosted model would be.
+
+## What I would do next
+
+- Build a labelled set of flawed flows and score detection automatically.
+- Try quantized models that fit a tighter memory budget with better reasoning.
+- Speed up inference so audits feel interactive.
+- Let engineers mark findings as right or wrong, and use that feedback to improve the prompt.
