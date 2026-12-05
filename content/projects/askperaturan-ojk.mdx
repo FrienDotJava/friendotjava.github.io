@@ -1,0 +1,129 @@
+---
+slug: askperaturan-ojk
+title: AskPeraturan OJK
+problem: OJK rules are spread across dozens of dense regulation PDFs, so finding one specific rule means reading many of them.
+description: A RAG system that answers questions about Indonesian OJK financial regulations with cited sources, using hybrid retrieval, reranking and a web search fallback.
+order: 1
+flagship: true
+status: Deployed
+role: Solo project. Design, build, evaluation and deployment.
+team: "1"
+stack: [LangGraph, LangChain, ChromaDB, BM25, Cohere Rerank, Mistral, FastAPI, Next.js, RAGAS, Docker, GitHub Actions]
+links:
+  demo: https://ask-peraturan-ojk.vercel.app/
+  github: https://github.com/FrienDotJava/ask-peraturan-ojk
+  more:
+    - { label: API docs, url: "https://ask-peraturan-ojk-backend.onrender.com/docs" }
+readouts:
+  - { value: "1.00", label: Faithfulness, note: "RAGAS, 25 questions" }
+  - { value: "0.96", label: Context recall, note: "RAGAS, 25 questions" }
+  - { value: "0.87", label: Answer correctness, note: "RAGAS, 25 questions" }
+  - { value: "0.75", label: Context precision, note: "RAGAS, 25 questions" }
+diagram:
+  title: AskPeraturan OJK request path
+  summary: A question goes through hybrid retrieval, reranking and a grading step. If the local documents are not enough, a web search fills the gap before the answer streams back.
+  nodes:
+    - { id: q, label: Question, sub: Bahasa Indonesia, kind: io, at: [0, 0] }
+    - { id: index, label: POJK index, sub: ChromaDB + BM25, kind: store, at: [1, 1] }
+    - { id: retrieve, label: Hybrid retrieval, sub: keyword + semantic, at: [0, 1] }
+    - { id: rerank, label: Rerank, sub: "cross-encoder, top 3", at: [0, 2] }
+    - { id: grade, label: Grade context, sub: LLM check, kind: decision, at: [0, 3] }
+    - { id: web, label: Web search, sub: Tavily, kind: external, at: [1, 3] }
+    - { id: gen, label: Generate answer, sub: Mistral Medium 3, at: [0, 4] }
+    - { id: out, label: Stream answer, sub: FastAPI SSE, kind: io, at: [0, 5] }
+  edges:
+    - { from: q, to: retrieve, critical: true }
+    - { from: index, to: retrieve }
+    - { from: retrieve, to: rerank, critical: true }
+    - { from: rerank, to: grade, critical: true }
+    - { from: grade, to: web, label: not enough, optional: true }
+    - { from: web, to: gen, optional: true }
+    - { from: grade, to: gen, critical: true }
+    - { from: gen, to: out, critical: true }
+---
+
+## Problem
+
+OJK, Indonesia's financial services authority, publishes its rules as POJK regulations. Each one is a long PDF in formal legal Bahasa Indonesia. A founder or compliance analyst who wants one rule often has to download several of these files, skim them, and still wonder if the answer is complete.
+
+AskPeraturan lets them ask the question in plain Bahasa Indonesia and get a direct answer that cites the regulation it came from. If the documents do not hold the answer, it says so instead of guessing.
+
+## Constraints
+
+- **Answers must stay inside the sources.** A wrong answer about a legal rule costs more than no answer, so the model may only use retrieved text.
+- **Queries mix meaning and exact codes.** People ask "what are the capital rules for P2P lenders" and also "POJK 77/2016 Pasal 8". Both have to work.
+- **Formal legal Indonesian.** The vocabulary is far from everyday language, and many embedding models are trained mostly on English.
+- **Solo project on free hosting.** The frontend runs on Vercel and the API on Render, so the design has to stay small.
+- **Out of scope:** user accounts, multi-turn chat history and automatic tracking of new regulations.
+
+<Todo>TODO(frendy): how many POJK documents are in the index, and roughly how many chunks?</Todo>
+
+## Architecture
+
+<Architecture />
+
+A question first goes to two retrievers that run in parallel: BM25 for exact words and codes, and ChromaDB for meaning, using Cohere's multilingual embeddings. A Cohere cross-encoder reranks the merged results and keeps the top 3 chunks. A grading step asks the LLM whether those chunks can answer the question; if not, a Tavily web search adds context. Mistral Medium 3 writes the answer under a strict grounding prompt, and FastAPI streams the tokens to the Next.js frontend over Server-Sent Events. Each step is a separate LangGraph node with its own state, so I can inspect and test one step at a time.
+
+Ingestion is a separate script. An LLM reads the first page of each PDF to extract a clean regulation title. The text is then split on the legal structure of Indonesian regulations (BAB, Bagian, Pasal and Ayat) instead of a fixed character count. Every push runs ruff, mypy, pytest, a TypeScript check and both Docker builds in GitHub Actions, and the images are published to GHCR.
+
+<Video id="3275c-0z_Bs" title="AskPeraturan OJK demo" />
+
+## Key decisions
+
+<Decisions>
+  <Decision
+    chose="Hybrid retrieval, BM25 plus vector search"
+    over="Vector search alone"
+    because="In early tests, vector search returned similar regulations instead of the exact one when a query named a code like POJK 77/2016. BM25 matches those codes exactly, and the vector side still handles questions phrased in everyday words."
+  />
+  <Decision
+    chose="Splitting on BAB, Bagian, Pasal and Ayat"
+    over="Fixed-size character chunks"
+    because="A rule cut in half loses its meaning. Splitting on the document's own legal structure keeps each article whole and makes the citation point to a real section."
+  />
+  <Decision
+    chose="An LLM grading step with a web search fallback"
+    over="Always answering from whatever was retrieved"
+    because="Weak context is the main cause of made-up answers. The grader removes it before generation, and the fallback covers questions the index does not contain."
+  />
+  <Decision
+    chose="A strict prompt that refuses when the sources are silent"
+    over="Letting the model fill gaps from its own knowledge"
+    because="For legal questions, saying the documents do not cover it is a useful answer. A confident wrong one is not."
+  />
+  <Decision
+    chose="Cohere embed-multilingual-v3.0"
+    over="English-first embedding models"
+    because="The documents use formal legal Indonesian. A model trained on multilingual data handled those terms well enough that context recall reached 0.96."
+  />
+</Decisions>
+
+## Evaluation and results
+
+<Results />
+
+I measured the system with RAGAS on 25 test questions about fintech, lending and capital market rules. Each number is the mean over those 25 questions.
+
+| Metric | Score | What it measures |
+|---|--:|---|
+| Faithfulness | 1.00 | Share of claims in each answer that the retrieved text supports |
+| Context recall | 0.96 | Share of the reference answer that the retrieved chunks cover |
+| Answer correctness | 0.87 | Agreement between the answer and the reference answer |
+| Context precision | 0.75 | Whether relevant chunks are ranked above irrelevant ones |
+
+The reference answers were generated by an LLM, not written by a legal expert. Treat the scores as a check that the pipeline behaves as designed, not as proof of legal accuracy. I reached a faithfulness of 1.00 by rewriting the grounding prompt several times and re-running the same 25 questions.
+
+## What did not work
+
+- **Vector search alone.** It missed exact regulation and article numbers, which is why BM25 was added.
+- **Context precision is only 0.75.** Some chunks that reach the model are not relevant. The answers stay grounded, but the model reads more noise than it should.
+- **The test set is small and self-graded.** 25 questions with LLM-written references cannot show how the system handles rare or tricky questions.
+- **Ingestion is manual.** New regulations only appear after I run the ingestion script again.
+- **The web fallback can come back empty.** Tavily does not always find a relevant page, and then the system can only say it does not know.
+
+## What I would do next
+
+- Build a larger test set with reference answers checked by someone who works in compliance.
+- Tune or fine-tune the reranker on OJK questions to raise context precision.
+- Schedule ingestion so new POJK documents are indexed automatically.
+- Add multi-turn chat so people can ask follow-up questions.

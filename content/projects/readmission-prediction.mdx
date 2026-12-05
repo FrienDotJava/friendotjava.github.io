@@ -1,0 +1,118 @@
+---
+slug: readmission-prediction
+title: BPJS Hospital Readmission Prediction
+problem: Hospitals need to know which patients are likely to come back within 30 days, before those patients are discharged.
+description: An end-to-end MLOps pipeline that predicts 30-day readmission for BPJS patients, from validated data to a served model with drift reports.
+order: 3
+status: Deployed
+role: Solo project. Data, modelling, pipeline and deployment.
+team: "1"
+stack: [XGBoost, Optuna, Featuretools, SHAP, MLflow, DVC, Great Expectations, Evidently AI, FastAPI, Streamlit, GCS]
+links:
+  demo: https://bpjs-next-app.vercel.app/
+  github: https://github.com/FrienDotJava/bpjs-hospital-readmission
+  more:
+    - { label: Data dashboard, url: "https://bpjs-eda-report.streamlit.app/" }
+    - { label: API docs, url: "https://bpjs-readmission-api.onrender.com/docs" }
+readouts:
+  - { value: "0.956", label: ROC-AUC, note: "held-out test set, 5,530 patients" }
+  - { value: "92.3%", label: Recall on readmissions, note: "649 of 703 caught" }
+  - { value: "45.1%", label: Precision, note: same test set }
+diagram:
+  title: BPJS readmission pipeline
+  summary: Raw BPJS tables are validated, turned into features, used to train and tune a model, then served behind an API with drift reports.
+  nodes:
+    - { id: raw, label: BPJS sample data, sub: GCS, kind: store, at: [0, 0], narrowAt: [0, 0] }
+    - { id: validate, label: Validate, sub: Great Expectations, at: [1, 0], narrowAt: [0, 1] }
+    - { id: features, label: Features, sub: Featuretools, at: [2, 0], narrowAt: [0, 2] }
+    - { id: train, label: Train and tune, sub: XGBoost + Optuna, at: [3, 0], narrowAt: [0, 3] }
+    - { id: serve, label: Serve, sub: FastAPI, kind: io, at: [4, 0], narrowAt: [0, 4] }
+    - { id: track, label: Track runs, sub: MLflow + DVC, kind: store, at: [3, 1], narrowAt: [1, 3] }
+    - { id: drift, label: Drift report, sub: Evidently AI, kind: external, at: [4, 1], narrowAt: [1, 4] }
+  edges:
+    - { from: raw, to: validate, critical: true }
+    - { from: validate, to: features, critical: true }
+    - { from: features, to: train, critical: true }
+    - { from: train, to: serve, critical: true }
+    - { from: train, to: track }
+    - { from: serve, to: drift, optional: true }
+---
+
+## Problem
+
+When a patient is readmitted to hospital within 30 days of discharge, it often means the follow-up care fell short. For BPJS, Indonesia's national health insurer, these readmissions are also a large cost. If a hospital knows which patients are at high risk before they go home, it can plan follow-up visits for them first.
+
+This project predicts that risk from BPJS records and serves the prediction through an API, a web app and a data dashboard.
+
+## Constraints
+
+- **Three tables that do not line up.** The 2021 BPJS sample data comes as Peserta (members), FKTP (primary care visits) and FKRTL (hospital stays). Column names differ, and records link only through patient and visit IDs.
+- **Rare positives.** Readmissions are only about 10 to 15% of cases, so a model that always says "no" already looks accurate.
+- **Time matters.** The model will score future patients, so it must never learn from events after the discharge it is predicting.
+- **Clinical users need reasons.** A risk score without an explanation is hard to act on or to trust.
+- **Sample data, not a hospital deployment.** This is public sample data, so the results show the method works, not that it is ready for a ward.
+
+## Architecture
+
+<Architecture />
+
+Raw tables are stored in Google Cloud Storage and pulled in by the first stage of a DVC pipeline. Great Expectations checks the schema, missing values and table joins before any features are built. Featuretools creates features across the three tables, such as visit frequency and length of stay, alongside demographics, insurance class and region. XGBoost is tuned with Optuna using cross-validation, and every run is logged to MLflow on DagsHub, with data and models versioned in DVC. The chosen model is served by FastAPI, which also returns feature importance scores, and Evidently AI compares incoming data with the training data to flag drift.
+
+<Video id="LL41NgKK4Q8" title="BPJS readmission prediction demo" />
+
+## Key decisions
+
+<Decisions>
+  <Decision
+    chose="A time-based split at the 80th percentile of discharge dates"
+    over="A random train and test split"
+    because="A random split lets the model see later visits from the same period it is tested on, which inflates the scores. Splitting by date tests the model the way it would be used: on patients discharged after the training data ends."
+  />
+  <Decision
+    chose="Recall as the main metric"
+    over="Accuracy"
+    because="With about 13% positives in the test set, predicting no readmission for everyone already scores about 87% accuracy. Missing a high-risk patient costs more than one extra follow-up call, so I tuned for catching readmissions."
+  />
+  <Decision
+    chose="Data validation at the start of the pipeline"
+    over="Checking the data by hand after training"
+    because="The three tables have inconsistent columns and imperfect links. Great Expectations flags records that fail to link and columns that break the schema, before a bad feature can quietly reach the model."
+  />
+  <Decision
+    chose="A staged DVC pipeline with remote storage"
+    over="A single notebook"
+    because="Each stage can be re-run on its own, and any past model can be rebuilt from the exact data that trained it."
+  />
+</Decisions>
+
+## Evaluation and results
+
+<Results />
+
+All numbers come from a held-out test set of 5,530 patients, the 20% of discharges after the split date. The model never saw this period during training or tuning.
+
+| Outcome | Patients |
+|---|--:|
+| Readmitted, flagged (true positive) | 649 |
+| Readmitted, missed (false negative) | 54 |
+| Not readmitted, flagged (false positive) | 790 |
+| Not readmitted, not flagged (true negative) | 4,037 |
+
+From these counts: F1 on the readmission class is 0.606, macro F1 is 0.756 and accuracy is 84.7%. I tested SMOTE and undersampling against XGBoost's built-in class weighting (scale_pos_weight) for the class imbalance. SHAP values were used to check that the strongest features made clinical sense.
+
+<Todo>TODO(frendy): which imbalance method does the final model use: scale_pos_weight, SMOTE or undersampling?</Todo>
+<Todo>TODO(frendy): which decision threshold produced these numbers, the default 0.5 or a tuned one?</Todo>
+
+## What did not work
+
+- **Early models ignored the minority class.** Before handling the imbalance, they predicted no readmission for almost every patient.
+- **Precision is low.** 790 of the 1,439 flagged patients were not readmitted. That is acceptable for a screening list, but a hospital would need to decide if it can follow up with that many people.
+- **One year of sample data.** The model has not been checked on other years or on real hospital records.
+- **No fairness check yet.** I have not measured whether errors fall more often on some groups of patients.
+
+## What I would do next
+
+- Measure error rates by age, sex, region and insurance class.
+- Add medication and lab results, which are strong predictors in clinical studies.
+- Score patients at the point of discharge instead of in batches.
+- Retrain automatically when Evidently reports drift.

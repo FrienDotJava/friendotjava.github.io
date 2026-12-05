@@ -1,0 +1,97 @@
+---
+slug: recommendation-system
+title: Product Recommendation System
+problem: Most recommender tutorials stop at a notebook. This one runs the full loop from versioned data to a live API, with anime ratings standing in for products.
+description: An end-to-end MLOps recommender with versioned data, tracked experiments and automatic API deploys, shown on an anime ratings dataset.
+order: 5
+status: Deployed
+role: Solo project. Pipeline, model, API and frontend.
+team: "1"
+stack: [Collaborative filtering, MLflow, DagsHub, DVC, GCS, FastAPI, GitHub Actions, Next.js]
+links:
+  demo: https://anime-recommendation-next-app.vercel.app/
+  github: https://github.com/FrienDotJava/anime-recommendation-app
+  more:
+    - { label: API docs, url: "https://fastapi-example-265p.onrender.com/docs" }
+diagram:
+  title: Recommender delivery loop
+  summary: Versioned ratings data trains a collaborative filtering model tracked in MLflow. A push to main redeploys the API, and the web app calls it for recommendations.
+  nodes:
+    - { id: data, label: Ratings data, sub: DVC + GCS, kind: store, at: [0, 0], narrowAt: [0, 0] }
+    - { id: train, label: Train, sub: collaborative filtering, at: [1, 0], narrowAt: [0, 1] }
+    - { id: api, label: Recommend API, sub: FastAPI on Render, at: [2, 0], narrowAt: [0, 2] }
+    - { id: ui, label: Web app, sub: Next.js on Vercel, kind: io, at: [3, 0], narrowAt: [0, 3] }
+    - { id: mlflow, label: Experiments, sub: MLflow on DagsHub, kind: store, at: [1, 1], narrowAt: [1, 1] }
+    - { id: ci, label: CI/CD, sub: GitHub Actions, kind: external, at: [2, 1], narrowAt: [1, 2] }
+  edges:
+    - { from: data, to: train, critical: true }
+    - { from: train, to: api, critical: true }
+    - { from: api, to: ui, critical: true }
+    - { from: train, to: mlflow }
+    - { from: ci, to: api, label: deploy }
+---
+
+## Problem
+
+Most recommender tutorials end with a trained model in a notebook. A real recommender also needs versioned data, tracked experiments, an API and a way to ship updates without manual steps. That surrounding work is where most of the effort goes, and it is the part I wanted to practise.
+
+Real product data was not available to me, so I used a public anime ratings dataset as a stand-in. A visitor rates a few titles they have watched and gets personal recommendations back. The pipeline does not depend on anime, so the same setup works for products.
+
+## Constraints
+
+- **Reproducible from any commit.** Every training run had to be traceable to the exact data and settings that produced it.
+- **Data too large for Git.** The rating files cannot live in the repository.
+- **Two separately hosted services.** The API runs on Render and the web app on Vercel, so they talk across domains.
+- **New users have little history.** Collaborative filtering needs ratings to work with.
+- **Out of scope:** real-time retraining, user accounts and A/B testing.
+
+## Architecture
+
+<Architecture />
+
+The raw ratings and anime metadata are versioned with DVC, with the files stored in Google Cloud Storage and small pointer files in Git. Training runs a matrix factorization model, a form of collaborative filtering, and logs parameters, metrics and the model itself to MLflow on DagsHub. The FastAPI service loads the chosen model by its MLflow run ID at startup and exposes a single /recommend endpoint that takes a user's ratings and returns a ranked list. Every push to main runs checks in GitHub Actions and redeploys the API to Render. The Next.js app on Vercel only knows the API's URL, so either side can change without touching the other.
+
+## Key decisions
+
+<Decisions>
+  <Decision
+    chose="DVC with a Google Cloud Storage remote"
+    over="Keeping data out of version control"
+    because="A small pointer file in each commit records which dataset version was used. Checking out an old commit and running one command brings back the exact data for that run."
+  />
+  <Decision
+    chose="Loading the model by MLflow run ID at startup"
+    over="Copying a model file into the API code"
+    because="It ties the serving code to a tracked experiment instead of a file path on my laptop. Changing models means changing one ID."
+  />
+  <Decision
+    chose="A separate API and web app"
+    over="One combined application"
+    because="Each part can be updated and deployed on its own. The cost is extra setup: CORS on the API and environment variables on both sides for the URLs."
+  />
+  <Decision
+    chose="A minimum number of ratings before submitting"
+    over="Recommending from one or two ratings"
+    because="With almost no history, collaborative filtering has little signal and the results look random. Asking for a few ratings first gave visibly better lists."
+  />
+</Decisions>
+
+## Evaluation and results
+
+I compared training runs with different numbers of latent factors and regularization strengths in MLflow and picked the best one. I then tested the full flow by hand, from rating titles in the web app to receiving recommendations, including users with very few ratings and titles the model never saw in training. Both cases now show a clear message instead of failing.
+
+<Todo>TODO(frendy): which offline metric did the MLflow runs log (for example RMSE on held-out ratings, or precision at 10), and what was the best value? Add it here and as a readout.</Todo>
+
+What this project shows today is the delivery loop: a change pushed to main reaches the live API without manual steps, and every deployed model can be traced back to its data and run.
+
+## What did not work
+
+- **No offline accuracy number in this write-up.** Without it, I cannot show how good the recommendations are, only that the system runs end to end.
+- **Cold start is only worked around.** The minimum-ratings rule hides the problem instead of solving it.
+- **No retraining loop.** New ratings do not reach the model unless I retrain it by hand.
+
+## What I would do next
+
+- Report an offline ranking metric on a held-out set, and compare it with a popularity baseline.
+- Add content-based recommendations for users with few ratings.
+- Retrain on a schedule and promote a new model only when it beats the current one on the same test set.

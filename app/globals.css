@@ -1,0 +1,335 @@
+/* Scan only app code and content. legacy-hugo/ holds thousands of HTML files
+   whose class names would otherwise bloat the CSS. */
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@source "../content";
+@source "../lib";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------------------------------------------------------------------------
+   Palette. Contrast checked against paper, surface and inset (WCAG 2.2):
+   light  ink 15.9  muted 5.5  signal-ink 5.2 (text)  signal 3.4 (graphics only)
+   dark   ink 14.4  muted 7.1  signal-ink 7.4 (text)  signal 4.9
+   rule is decorative. rule-strong (3.2+) is for control borders.
+   ------------------------------------------------------------------------- */
+:root,
+[data-theme="light"] {
+  --paper: #f7f5f0;
+  --surface: #fcfbf8;
+  --inset: #efece5;
+  --ink: #0f1b2d;
+  --muted: #5b6472;
+  --rule: #d6d1c6;
+  --rule-strong: #8f887b;
+  --signal: #e4572e;
+  --signal-ink: #b5401a;
+  --grid-line: rgb(15 27 45 / 0.055);
+  --grid-major: rgb(15 27 45 / 0.085);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #0c1624;
+  --surface: #111d2e;
+  --inset: #0a1320;
+  --ink: #e8e5de;
+  --muted: #9aa3b1;
+  --rule: #24324a;
+  --rule-strong: #5b6b85;
+  --signal: #e4572e;
+  --signal-ink: #f08a63;
+  --grid-line: rgb(232 229 222 / 0.045);
+  --grid-major: rgb(232 229 222 / 0.075);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-inset: var(--inset);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-signal: var(--signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+@theme {
+  /* Type scale after Bringhurst's classic sizes: 12 14 16 18 21 24 36 48 60. */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 1rem;
+  --text-base--line-height: 1.65;
+  --text-md: 1.125rem;
+  --text-md--line-height: 1.6;
+  --text-lg: 1.3125rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 2.25rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 3rem;
+  --text-3xl--line-height: 1.08;
+  --text-4xl: 3.75rem;
+  --text-4xl--line-height: 1.04;
+
+  /* Radius follows hierarchy: tags are sharp, controls slightly soft, cards softest. */
+  --radius-tag: 2px;
+  --radius-control: 4px;
+  --radius-card: 6px;
+
+  --container-page: 68.75rem; /* 1100px */
+  --container-prose: 40rem; /* about 70 characters at base size */
+}
+
+/* ------------------------------------------------------------------------ */
+
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.65;
+    font-feature-settings: "kern", "liga";
+  }
+
+  [id] {
+    scroll-margin-top: 5rem;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--signal) 28%, transparent);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  a {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  /* Numbers line up in readouts, tables and spec sheets. */
+  .font-mono {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  /* Blueprint grid: hero only. 24px minor and 120px major lines, faded at the edges. */
+  .blueprint {
+    position: relative;
+    isolation: isolate;
+  }
+  .blueprint::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background-image:
+      linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size:
+      120px 120px,
+      120px 120px,
+      24px 24px,
+      24px 24px;
+    background-position: -1px -1px;
+    mask-image: radial-gradient(ellipse 90% 80% at 60% 40%, #000 40%, transparent 100%);
+  }
+
+  /* Inline link style used in running text. */
+  .link {
+    color: var(--ink);
+    text-decoration-line: underline;
+    text-decoration-color: var(--rule-strong);
+    transition: text-decoration-color 120ms ease;
+  }
+  .link:hover {
+    text-decoration-color: var(--signal);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Case study prose. Sections are numbered by CSS counter, matching the home
+   page labels. Text runs at a reading width; elements marked .wide (figures,
+   tables, decision records) use the full column.
+   ------------------------------------------------------------------------- */
+@layer components {
+  .prose-report {
+    counter-reset: section;
+    font-size: var(--text-md);
+    line-height: 1.7;
+    color: var(--ink);
+  }
+  .prose-report > * {
+    max-width: var(--container-prose);
+  }
+  .prose-report > .wide,
+  .prose-report > table {
+    max-width: none;
+  }
+  .prose-report > * + * {
+    margin-top: 1.25rem;
+  }
+  .prose-report > h2 {
+    counter-increment: section;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    max-width: none;
+    margin-top: 4.5rem;
+    margin-bottom: 1.75rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .prose-report > h2:first-child {
+    margin-top: 0;
+  }
+  .prose-report > h2::before {
+    content: counter(section, decimal-leading-zero) "\00a0\00a0/";
+    color: var(--signal-ink);
+    white-space: pre;
+  }
+  .prose-report > h2::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
+  }
+  .prose-report h3 {
+    margin-top: 2.5rem;
+    font-size: var(--text-lg);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .prose-report strong {
+    font-weight: 600;
+  }
+  .prose-report a:not([class]) {
+    text-decoration-line: underline;
+    text-decoration-color: var(--rule-strong);
+  }
+  .prose-report a:not([class]):hover {
+    text-decoration-color: var(--signal);
+  }
+  .prose-report code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    background: var(--inset);
+    border-radius: var(--radius-tag);
+    padding: 0.1em 0.35em;
+  }
+  .prose-report ul,
+  .prose-report ol {
+    padding-left: 0;
+    list-style: none;
+  }
+  .prose-report li + li {
+    margin-top: 0.6rem;
+  }
+  .prose-report ul > li {
+    position: relative;
+    padding-left: 1.4rem;
+  }
+  .prose-report ul > li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.85em;
+    width: 0.65rem;
+    height: 1px;
+    background: var(--rule-strong);
+  }
+  .prose-report ol {
+    counter-reset: item;
+  }
+  .prose-report ol > li {
+    counter-increment: item;
+    position: relative;
+    padding-left: 2rem;
+  }
+  .prose-report ol > li::before {
+    content: counter(item);
+    position: absolute;
+    left: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+  .prose-report > table {
+    display: block;
+    overflow-x: auto;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+  .prose-report th {
+    padding: 0.5rem 1rem 0.5rem 0;
+    border-bottom: 1px solid var(--rule-strong);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--muted);
+    text-align: left;
+    vertical-align: bottom;
+  }
+  .prose-report td {
+    padding: 0.55rem 1rem 0.55rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  .prose-report td[align="right"],
+  .prose-report th[align="right"],
+  .prose-report td[style*="right"],
+  .prose-report th[style*="right"] {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}
