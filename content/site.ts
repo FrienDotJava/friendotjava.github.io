@@ -9,7 +9,7 @@ export const profile = {
   name: "Frendy Heng",
   role: "ML Engineer",
   location: "Indonesia",
-  email: "business.frendy@gmail.com",
+  email: "hengfrendy@gmail.com",
   siteUrl: "https://friendotjava.github.io",
   github: "https://github.com/FrienDotJava",
   linkedin: "https://www.linkedin.com/in/frendy-heng/",

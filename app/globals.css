@@ -264,19 +264,21 @@
     border-radius: var(--radius-tag);
     padding: 0.1em 0.35em;
   }
-  .prose-report ul,
-  .prose-report ol {
+  /* Only lists written in the article text. Components inside the article,
+     such as the diagram legend, keep their own list styling. */
+  .prose-report > ul,
+  .prose-report > ol {
     padding-left: 0;
     list-style: none;
   }
-  .prose-report li + li {
+  .prose-report > :is(ul, ol) li + li {
     margin-top: 0.6rem;
   }
-  .prose-report ul > li {
+  .prose-report > ul > li {
     position: relative;
     padding-left: 1.4rem;
   }
-  .prose-report ul > li::before {
+  .prose-report > ul > li::before {
     content: "";
     position: absolute;
     left: 0;
@@ -285,15 +287,15 @@
     height: 1px;
     background: var(--rule-strong);
   }
-  .prose-report ol {
+  .prose-report > ol {
     counter-reset: item;
   }
-  .prose-report ol > li {
+  .prose-report > ol > li {
     counter-increment: item;
     position: relative;
     padding-left: 2rem;
   }
-  .prose-report ol > li::before {
+  .prose-report > ol > li::before {
     content: counter(item);
     position: absolute;
     left: 0;

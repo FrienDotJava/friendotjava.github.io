@@ -98,10 +98,7 @@ All numbers come from a held-out test set of 5,530 patients, the 20% of discharg
 | Not readmitted, flagged (false positive) | 790 |
 | Not readmitted, not flagged (true negative) | 4,037 |
 
-From these counts: F1 on the readmission class is 0.606, macro F1 is 0.756 and accuracy is 84.7%. I tested SMOTE and undersampling against XGBoost's built-in class weighting (scale_pos_weight) for the class imbalance. SHAP values were used to check that the strongest features made clinical sense.
-
-<Todo>TODO(frendy): which imbalance method does the final model use: scale_pos_weight, SMOTE or undersampling?</Todo>
-<Todo>TODO(frendy): which decision threshold produced these numbers, the default 0.5 or a tuned one?</Todo>
+From these counts: F1 on the readmission class is 0.606, macro F1 is 0.756 and accuracy is 84.7%. For the class imbalance I tested SMOTE against XGBoost's built-in class weighting. The final model uses class weighting (scale_pos_weight of about 9.45) and no resampling. These numbers use the default decision threshold of 0.5. SHAP values were used to check that the strongest features made clinical sense.
 
 ## What did not work
 

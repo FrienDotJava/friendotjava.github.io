@@ -74,11 +74,9 @@ I normalized the text with Unicode NFD and added language tags such as `<src:jav
   <Decision
     chose="ChrF++ to pick the best checkpoint"
     over="BLEU"
-    because="ChrF++ compares character sequences, so it gives partial credit for words with the right root but a different affix. That suits these languages, where one root takes many forms."
+    because="A scientific comparison should not rest on BLEU alone. ChrF++ adds a second, independent view of quality, so the choice of checkpoint does not depend on one metric's blind spots."
   />
 </Decisions>
-
-<Todo>TODO(frendy): confirm the ChrF++ decision. The paper says the best checkpoint was picked by validation ChrF++, but not why. Is the reason above the one you had?</Todo>
 
 ## Evaluation and results
 
