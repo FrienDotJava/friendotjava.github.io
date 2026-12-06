@@ -9,11 +9,11 @@
  * so nothing half-finished is published.
  */
 export const timelines: Record<string, { start: string; end: string }> = {
-  "askperaturan-ojk": { start: "", end: "" },
-  "flowguard-ai": { start: "", end: "" },
-  "readmission-prediction": { start: "", end: "" },
-  "multilingual-translator": { start: "", end: "" },
-  "recommendation-system": { start: "", end: "" },
+  "askperaturan-ojk": { start: "May 2026", end: "Jul 2026" },
+  "flowguard-ai": { start: "Apr 2026", end: "May 2026" },
+  "readmission-prediction": { start: "Mar 2026", end: "Apr 2026" },
+  "multilingual-translator": { start: "Nov 2025", end: "May 2026" },
+  "recommendation-system": { start: "Oct 2025", end: "Jan 2026" },
 };
 
 export function timelineFor(slug: string): string | undefined {
