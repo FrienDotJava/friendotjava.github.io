@@ -43,7 +43,7 @@ export function CurrentWork() {
         title="Current work"
         intro={
           <>
-            Three projects at PT Merak Chemical Indonesia, built by a team of three. Internal projects.
+            Three projects at PT Merak Chemicals Indonesia, built by a team of three. Internal projects.
             Details are shared in interviews.
           </>
         }

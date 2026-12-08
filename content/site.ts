@@ -30,7 +30,7 @@ export const hero = {
   headline:
     "I build ML systems for industrial operations and document‑heavy workflows, and I measure whether they work.",
   intro:
-    "I am an AI and ML intern at PT Merak Chemical Indonesia. I build RAG and agentic systems, drift detection on plant sensor data, computer vision for engineering drawings, and the MLOps pipelines that keep models running. I am open to ML Engineer roles.",
+    "I am an AI and ML intern at PT Merak Chemicals Indonesia. I build RAG and agentic systems, drift detection on plant sensor data, computer vision for engineering drawings, and the MLOps pipelines that keep models running. I am open to ML Engineer roles.",
 };
 
 /** Verified numbers only. See the redesign brief, section 5. */
@@ -59,7 +59,7 @@ export type InternalProject = {
   tags: string[];
 };
 
-/** PT Merak Chemical Indonesia. Role and approach only: no data, numbers or document names. */
+/** PT Merak Chemicals Indonesia. Role and approach only: no data, numbers or document names. */
 export const internalWork: InternalProject[] = [
   {
     title: "HR assistant and autonomous agent",
@@ -72,8 +72,8 @@ export const internalWork: InternalProject[] = [
     title: "Early drift detection on reactor sensor tags",
     role: "Data scientist",
     approach:
-      "Catch drift in reactor sensor tags before it reaches alarm limits. I study how each tag behaves, compare statistical drift methods, and built a Grafana dashboard that is designed to extend to other equipment.",
-    tags: ["Time series", "Statistical tests", "Grafana"],
+      "Catch drift in reactor sensor tags before it reaches alarm limits. I study how each tag behaves, compare statistical drift methods, and built a web dashboard in React and Node.js that is designed to extend to other equipment.",
+    tags: ["Time series", "Statistical tests", "React", "Node.js"],
   },
   {
     title: "P&ID text and symbol detection with document search",
@@ -96,13 +96,13 @@ export type Job = {
 export const experience: Job[] = [
   {
     role: "AI and Machine Learning Intern",
-    org: "PT Merak Chemical Indonesia",
+    org: "PT Merak Chemicals Indonesia",
     url: "https://www.mcci-id.com/",
     start: "Sep 2026",
     end: "Present",
     points: [
       "Project manager and AI engineer for an internal HR assistant, in a team of 3 running 3 AI projects.",
-      "Data scientist on early drift detection for reactor sensor tags, with a Grafana dashboard built to extend to other equipment.",
+      "Data scientist on early drift detection for reactor sensor tags, with a React and Node.js web dashboard built to extend to other equipment.",
       "Own model selection and text detection accuracy for a P&ID drawing search tool.",
     ],
   },
@@ -168,8 +168,8 @@ export const about = {
       group: "MLOps and serving",
       items: ["MLflow", "DVC", "FastAPI", "Docker", "GitHub Actions", "Evidently AI", "Great Expectations"],
     },
-    { group: "Data and monitoring", items: ["SQL", "PostgreSQL", "Grafana", "Streamlit"] },
-    { group: "Other", items: ["Next.js", "Laravel", "Node-RED", "Ollama", "GCP"] },
+    { group: "Data and monitoring", items: ["SQL", "PostgreSQL", "Streamlit"] },
+    { group: "Other", items: ["Next.js", "React", "Node.js", "Laravel", "Node-RED", "Ollama", "GCP"] },
   ],
   certifications: [
     "DataCamp Professional Data Scientist",
