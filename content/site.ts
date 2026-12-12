@@ -62,7 +62,7 @@ export type InternalProject = {
 /** PT Merak Chemicals Indonesia. Role and approach only: no data, numbers or document names. */
 export const internalWork: InternalProject[] = [
   {
-    title: "HR assistant and autonomous agent",
+    title: "HR Chatbot Assistant and autonomous agent",
     role: "Project manager and AI engineer",
     approach:
       "An agentic RAG assistant that answers employee questions from HR documents and, through tool calls, from the employee database. Guardrails and masking keep sensitive data out of answers. I use query rewriting, multi-hop retrieval and reranking, and compare frontier and open models through LiteLLM and OpenRouter.",
@@ -76,10 +76,10 @@ export const internalWork: InternalProject[] = [
     tags: ["Time series", "Statistical tests", "React", "Node.js"],
   },
   {
-    title: "P&ID text and symbol detection with document search",
-    role: "Model selection and text detection",
+    title: "P&ID drawing image detection",
+    role: "ML engineer",
     approach:
-      "Detect text and symbols on P&ID engineering drawings, so that clicking a detected tag searches related documents. I choose the detection models and work on text detection accuracy, because search quality depends on it.",
+      "Detect text and symbols on P&ID engineering drawings, so that clicking a detected tag searches related documents. I train and evaluate the image and text detection models, because search quality depends on what they find.",
     tags: ["Computer vision", "Text detection", "Document search"],
   },
 ];
@@ -101,9 +101,9 @@ export const experience: Job[] = [
     start: "Sep 2026",
     end: "Present",
     points: [
-      "Project manager and AI engineer for an internal HR assistant, in a team of 3 running 3 AI projects.",
+      "Project manager and AI engineer for an internal HR Chatbot Assistant, in a team of 3 running 3 AI projects.",
       "Data scientist on early drift detection for reactor sensor tags, with a React and Node.js web dashboard built to extend to other equipment.",
-      "Own model selection and text detection accuracy for a P&ID drawing search tool.",
+      "ML engineer on P&ID drawing image detection: I train and evaluate the image and text detection models.",
     ],
   },
   {
@@ -115,7 +115,8 @@ export const experience: Job[] = [
     points: [
       "Built an Early Warning System in Laravel that tracks machine current on 20 machines and sends WhatsApp alerts. Fault acknowledgment dropped from about 1 week to under 1 day.",
       "The system won Best Improvement Project across Kalbe Group in 2026.",
-      "Built a Smart Maintenance System for maintenance scheduling, and fixed scheduler bugs, added pagination and a filtered dashboard in the Work Request module.",
+      "Built a Smart Maintenance System that automates machine maintenance scheduling.",
+      "Improved the Work Request system, an engineering help desk: fixed scheduler bugs, added pagination and redesigned the dashboard with category filters.",
     ],
   },
   {
@@ -146,7 +147,7 @@ export const about = {
   bio: [
     "I graduated in Informatics from Universitas Atma Jaya Yogyakarta in 2026.",
     "My work sits where ML meets plant floors and paperwork: sensor data, machine alerts, engineering drawings and regulations.",
-    "Several of my projects run where data cannot leave the site, so I care about local models, guardrails and dashboards people actually open.",
+    "Plant and company data is sensitive, so I care about local models where data cannot leave the site, guardrails that keep private data out of answers, and dashboards people actually open.",
     "I measure what I build and write down where it falls short. In my thesis, the translation scores looked strong on the training domain and dropped on an outside benchmark, and I reported both.",
     "I also taught lab sessions for three years and reviewed student ML projects for Dicoding.",
   ],
@@ -174,7 +175,7 @@ export const about = {
   certifications: [
     "DataCamp Professional Data Scientist",
     "DataCamp Associate Data Scientist",
-    "Dicoding Deep Learning",
+    "Dicoding Belajar Pengembangan Machine Learning",
     "Dicoding Applied Machine Learning",
   ],
 };
